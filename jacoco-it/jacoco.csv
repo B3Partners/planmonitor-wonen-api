@@ -1,0 +1,47 @@
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api,AantallenRows.DetailplanningRow,12,0,0,0,1,0,1,0,1,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api,PlanmonitorWonenDatabaseService.new Record() {...},9,0,0,0,1,0,1,0,1,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api,PlanmonitorWonenDatabaseService.new Converter() {...},18,0,0,0,4,0,2,0,2,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api,PlanmonitorWonenDatabaseService.new SimplePropertyRowMapper() {...},27,0,0,0,4,0,2,0,2,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api,AantallenRows.NewPlancategorie,12,0,0,0,1,0,1,0,1,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api,PlanmonitorWonenApiApplication,8,0,0,0,3,0,2,0,2,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api,PlanmonitorWonenDatabaseService,533,0,22,0,141,0,26,0,15,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api,PlanmonitorWonenDatabaseService.Created,9,0,0,0,1,0,1,0,1,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api,ImportGemeentesApplication,143,0,2,0,32,0,5,0,4,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api,AantallenRows.PlancategorieRow,33,0,0,0,1,0,1,0,1,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api,AantallenRows,198,0,24,0,44,0,17,0,5,0
+Planmonitor Wonen API,org.tailormap.api.security,TailormapOidcUserMixin,3,0,0,0,2,0,1,0,1,0
+Planmonitor Wonen API,org.tailormap.api.security,TailormapUserDetailsImplMixin,3,0,0,0,2,0,1,0,1,0
+Planmonitor Wonen API,org.tailormap.api.security,TailormapUserDetails,30,0,0,0,5,0,4,0,4,0
+Planmonitor Wonen API,org.tailormap.api.security,TailormapAdditionalProperty,12,0,0,0,1,0,1,0,1,0
+Planmonitor Wonen API,org.tailormap.api.security,TailormapUserDetailsImpl,81,0,8,0,22,0,13,0,9,0
+Planmonitor Wonen API,org.tailormap.api.security,TailormapOidcUser,34,0,2,0,10,0,6,0,5,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.configuration,PopulateTestData,149,0,2,0,45,0,5,0,4,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.configuration,JdbcSessionConfiguration,229,0,14,0,58,0,20,0,13,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.configuration,SwaggerUiRedirectConfiguration,25,0,0,0,7,0,2,0,2,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.configuration,EnumValuesConfiguration,6,0,0,0,2,0,2,0,2,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.configuration,ApiVersionConfiguration.new HandlerInterceptor() {...},14,0,0,0,3,0,2,0,2,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.configuration,ApiVersionConfiguration,53,0,0,0,11,0,4,0,4,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.configuration,OpenApiConfiguration,237,0,2,0,53,0,13,0,12,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.configuration,MonitoringConfiguration,8,0,0,0,2,0,2,0,2,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.configuration,GeoToolsConfiguration,28,0,2,0,10,0,5,0,4,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.controller,GemeentesController,36,0,2,0,12,0,3,0,2,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.controller,PlanregistratieController,524,0,34,0,104,0,28,0,11,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.controller,PlanregistratieAutofillController,70,0,0,0,21,0,2,0,2,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.controller,UserInfoController,92,0,2,0,28,0,3,0,2,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.security,ApiSecurityConfig,103,0,0,0,21,0,8,0,8,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.security,PlanmonitorAuthenticationService.PlanmonitorAuthentication,12,0,0,0,1,0,1,0,1,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.security,PlanmonitorAuthenticationService,75,0,10,0,18,0,8,0,3,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.service,PlanregistratieCompletionService,154,0,18,0,31,0,15,0,6,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.service,PlanregistratieAutofillService,312,0,14,0,75,0,20,0,13,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.validation,PlanregistratieValidator,315,0,36,0,71,0,25,0,7,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.validation,PlanregistratieValidationException,42,0,2,0,11,0,4,0,3,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.validation,ValidationError,9,0,0,0,1,0,1,0,1,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.validation,EnumValues,31,0,2,0,7,0,3,0,2,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.validation,PlanNaamInUseException,34,0,0,0,7,0,2,0,2,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.validation,AantallenValidator,501,0,46,0,82,0,29,0,6,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.model,Aantallen,21,0,0,0,1,0,1,0,1,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.model,Planregistratie,195,0,0,0,73,0,49,0,49,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.model,Gemeente,12,0,0,0,1,0,1,0,1,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.model,Aantal,60,0,6,0,10,0,6,0,3,0
+Planmonitor Wonen API,nl.b3p.planmonitorwonen.api.model,ProblemDetailSchema,21,0,0,0,1,0,1,0,1,0

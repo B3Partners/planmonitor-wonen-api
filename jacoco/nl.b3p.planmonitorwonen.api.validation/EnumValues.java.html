@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang=""><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EnumValues.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Aggregate Test Coverage</a> &gt; <a href="index.source.html" class="el_package">nl.b3p.planmonitorwonen.api.validation</a> &gt; <span class="el_source">EnumValues.java</span></div><h1>EnumValues.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Provincie Zeeland
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+package nl.b3p.planmonitorwonen.api.validation;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The values of the enum types in the database, so the validators can report an unknown value with the possible values
+ * instead of the database rejecting it. Read from the database at startup by
+ * {@link nl.b3p.planmonitorwonen.api.PlanmonitorWonenDatabaseService#getEnumValues()}, so the database schema is the
+ * only place where the values are defined.
+ *
+ * @param values the values in enum sort order by enum type name
+ */
+public record EnumValues(Map&lt;String, List&lt;String&gt;&gt; values) {
+  public static final String PLANTYPE = &quot;pmw_plantype&quot;;
+  public static final String STATUS_PLANOLOGISCH = &quot;pmw_planologisch_status&quot;;
+  public static final String VERTROUWELIJKHEID = &quot;pmw_vertrouwelijkheid&quot;;
+  public static final String OPDRACHTGEVER_TYPE = &quot;pmw_opdrachtgever&quot;;
+  public static final String STATUS_PROJECT = &quot;pmw_project_status&quot;;
+  public static final String KNELPUNTEN_MEERKEUZE = &quot;pmw_knelpunten_meerkeuze&quot;;
+  public static final String BEOOGD_WOONMILIEU_ABF13 = &quot;pmw_woonmilieu_abf13&quot;;
+  public static final String WONING_TYPE = &quot;pmw_woning_type&quot;;
+  public static final String WONEN_EN_ZORG = &quot;pmw_wonen_en_zorg&quot;;
+  public static final String FLEXWONINGEN = &quot;pmw_flexwoningen&quot;;
+  public static final String BETAALBAARHEID = &quot;pmw_betaalbaarheid&quot;;
+
+<span class="fc" id="L33">  public EnumValues {</span>
+<span class="fc" id="L34">    values = Map.copyOf(values);</span>
+<span class="fc" id="L35">  }</span>
+
+  /**
+   * Returns the values of an enum type in enum sort order.
+   *
+   * @throws IllegalStateException when the enum type does not exist in the database
+   */
+  public List&lt;String&gt; get(String enumType) {
+<span class="fc" id="L43">    List&lt;String&gt; result = values.get(enumType);</span>
+<span class="pc bpc" id="L44" title="1 of 2 branches missed.">    if (result == null) {</span>
+<span class="nc" id="L45">      throw new IllegalStateException(&quot;Enum type %s not found in database&quot;.formatted(enumType));</span>
+    }
+<span class="fc" id="L47">    return result;</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

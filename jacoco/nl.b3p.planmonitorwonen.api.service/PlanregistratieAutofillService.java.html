@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang=""><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlanregistratieAutofillService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Aggregate Test Coverage</a> &gt; <a href="index.source.html" class="el_package">nl.b3p.planmonitorwonen.api.service</a> &gt; <span class="el_source">PlanregistratieAutofillService.java</span></div><h1>PlanregistratieAutofillService.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2024 Provincie Zeeland
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+package nl.b3p.planmonitorwonen.api.service;
+
+import static java.util.Comparator.comparingDouble;
+
+import java.lang.invoke.MethodHandles;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
+import org.apache.commons.lang3.tuple.Pair;
+import org.geotools.api.data.DataStore;
+import org.geotools.api.data.DataStoreFinder;
+import org.geotools.api.data.Query;
+import org.geotools.api.data.SimpleFeatureSource;
+import org.geotools.api.feature.simple.SimpleFeature;
+import org.geotools.data.simple.SimpleFeatureIterator;
+import org.geotools.data.wfs.WFSDataStoreFactory;
+import org.geotools.util.PreventLocalEntityResolver;
+import org.locationtech.jts.geom.Geometry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationListener;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Service;
+
+/**
+ * Determines the provincies, regios and woonmilieus for a geometry using features loaded from WFS services at startup.
+ */
+@Service
+@Profile(&quot;!test&quot;)
+<span class="nc" id="L42">public class PlanregistratieAutofillService implements ApplicationListener&lt;ApplicationReadyEvent&gt; {</span>
+
+  private static final Logger logger =
+<span class="fc" id="L45">      LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());</span>
+
+  @Value(&quot;${planmonitor-wonen-api.wfs.bestuurlijke-gebieden}&quot;)
+  private String bestuurlijkeGebiedenWfs;
+
+  @Value(&quot;${planmonitor-wonen-api.wfs.bestuurlijke-gebieden.provincies-typename}&quot;)
+  private String provinciesTypename;
+
+  @Value(&quot;${planmonitor-wonen-api.wfs.bestuurlijke-gebieden.provincies-propertyname}&quot;)
+  private String provinciesPropertyName;
+
+  @Value(&quot;${planmonitor-wonen-api.wfs.timeout:5000}&quot;)
+  private int wfsTimeout;
+
+  @Value(&quot;${planmonitor-wonen-api.wfs.ruimte}&quot;)
+  private String ruimteWfs;
+
+  @Value(&quot;${planmonitor-wonen-api.wfs.ruimte.regios-typename}&quot;)
+  private String regiosTypename;
+
+  @Value(&quot;${planmonitor-wonen-api.wfs.ruimte.regios-propertyname}&quot;)
+  private String regiosPropertyName;
+
+  @Value(&quot;${planmonitor-wonen-api.wfs.ruimte.woonmilieu-typename}&quot;)
+  private String woonmilieuTypename;
+
+  @Value(&quot;${planmonitor-wonen-api.wfs.ruimte.woonmilieu-propertyname}&quot;)
+  private String woonmilieuPropertyName;
+
+  // Loaded after startup, while requests may already be handled
+<span class="nc" id="L75">  private final List&lt;SimpleFeature&gt; provincieFeatures = new CopyOnWriteArrayList&lt;&gt;();</span>
+<span class="nc" id="L76">  private final List&lt;SimpleFeature&gt; regioFeatures = new CopyOnWriteArrayList&lt;&gt;();</span>
+<span class="nc" id="L77">  private final List&lt;SimpleFeature&gt; woonmilieuFeatures = new CopyOnWriteArrayList&lt;&gt;();</span>
+
+  @Override
+  public void onApplicationEvent(ApplicationReadyEvent event) {
+<span class="nc" id="L81">    Map&lt;String, Object&gt; params = new HashMap&lt;&gt;();</span>
+<span class="nc" id="L82">    params.put(WFSDataStoreFactory.TIMEOUT.key, wfsTimeout);</span>
+<span class="nc" id="L83">    params.put(WFSDataStoreFactory.ENTITY_RESOLVER.key, PreventLocalEntityResolver.INSTANCE);</span>
+<span class="nc" id="L84">    DataStore ds = null;</span>
+
+    try {
+<span class="nc" id="L87">      params.put(WFSDataStoreFactory.URL.key, bestuurlijkeGebiedenWfs);</span>
+<span class="nc" id="L88">      ds = DataStoreFinder.getDataStore(params);</span>
+<span class="nc" id="L89">      logger.info(&quot;Initialized datastore for bestuurlijke gebieden WFS &quot; + bestuurlijkeGebiedenWfs);</span>
+
+<span class="nc" id="L91">      SimpleFeatureSource fs = ds.getFeatureSource(provinciesTypename);</span>
+<span class="nc" id="L92">      Query query = new Query(provinciesTypename);</span>
+<span class="nc" id="L93">      try (SimpleFeatureIterator features = fs.getFeatures(query).features()) {</span>
+<span class="nc bnc" id="L94" title="All 2 branches missed.">        while (features.hasNext()) {</span>
+<span class="nc" id="L95">          provincieFeatures.add(features.next());</span>
+        }
+      }
+<span class="nc" id="L98">      logger.info(&quot;Loaded provincie features&quot;);</span>
+<span class="nc" id="L99">    } catch (Exception e) {</span>
+<span class="nc" id="L100">      logger.error(&quot;Error loading provincies from WFS &quot; + bestuurlijkeGebiedenWfs, e);</span>
+    } finally {
+<span class="nc bnc" id="L102" title="All 2 branches missed.">      if (ds != null) {</span>
+<span class="nc" id="L103">        ds.dispose();</span>
+      }
+    }
+
+    try {
+<span class="nc" id="L108">      params.put(WFSDataStoreFactory.URL.key, ruimteWfs);</span>
+<span class="nc" id="L109">      ds = DataStoreFinder.getDataStore(params);</span>
+<span class="nc" id="L110">      logger.info(&quot;Initialized datastore for ruimte WFS &quot; + ruimteWfs);</span>
+
+<span class="nc" id="L112">      SimpleFeatureSource fs = ds.getFeatureSource(regiosTypename);</span>
+<span class="nc" id="L113">      Query query = new Query(regiosTypename);</span>
+<span class="nc" id="L114">      try (SimpleFeatureIterator features = fs.getFeatures(query).features()) {</span>
+<span class="nc bnc" id="L115" title="All 2 branches missed.">        while (features.hasNext()) {</span>
+<span class="nc" id="L116">          regioFeatures.add(features.next());</span>
+        }
+      }
+<span class="nc" id="L119">      logger.info(&quot;Loaded ruimte features&quot;);</span>
+<span class="nc" id="L120">      fs = ds.getFeatureSource(woonmilieuTypename);</span>
+<span class="nc" id="L121">      query = new Query(woonmilieuTypename);</span>
+<span class="nc" id="L122">      try (SimpleFeatureIterator features = fs.getFeatures(query).features()) {</span>
+<span class="nc bnc" id="L123" title="All 2 branches missed.">        while (features.hasNext()) {</span>
+<span class="nc" id="L124">          woonmilieuFeatures.add(features.next());</span>
+        }
+      }
+<span class="nc" id="L127">      logger.info(&quot;Loaded woonmilieu features&quot;);</span>
+<span class="nc" id="L128">    } catch (Exception e) {</span>
+<span class="nc" id="L129">      logger.error(&quot;Error loading features from ruimte WFS &quot; + ruimteWfs, e);</span>
+    } finally {
+<span class="nc bnc" id="L131" title="All 2 branches missed.">      if (ds != null) {</span>
+<span class="nc" id="L132">        ds.dispose();</span>
+      }
+    }
+<span class="nc" id="L135">  }</span>
+
+  private static List&lt;SimpleFeature&gt; getFeaturesOrderedByIntersectionAreaDescending(
+      Geometry geometry, Collection&lt;SimpleFeature&gt; features) {
+<span class="nc" id="L139">    return features.stream()</span>
+<span class="nc" id="L140">        .map(f -&gt; {</span>
+<span class="nc" id="L141">          Geometry featureGeometry = (Geometry) f.getDefaultGeometry();</span>
+<span class="nc bnc" id="L142" title="All 2 branches missed.">          if (featureGeometry.intersects(geometry)) {</span>
+<span class="nc" id="L143">            return Pair.of(f, featureGeometry.intersection(geometry).getArea());</span>
+          } else {
+<span class="nc" id="L145">            return null;</span>
+          }
+        })
+<span class="nc" id="L148">        .filter(Objects::nonNull)</span>
+<span class="nc" id="L149">        .sorted(comparingDouble((Pair&lt;SimpleFeature, Double&gt; p) -&gt; p.getRight())</span>
+<span class="nc" id="L150">            .reversed())</span>
+<span class="nc" id="L151">        .map(Pair::getLeft)</span>
+<span class="nc" id="L152">        .collect(Collectors.toList());</span>
+  }
+
+  /** Provincie names intersecting the geometry, ordered by intersection area descending. */
+  public List&lt;String&gt; getProvincies(Geometry geometry) {
+<span class="nc" id="L157">    return getFeaturesOrderedByIntersectionAreaDescending(geometry, provincieFeatures).stream()</span>
+<span class="nc" id="L158">        .map(f -&gt; (String) f.getAttribute(provinciesPropertyName))</span>
+<span class="nc" id="L159">        .toList();</span>
+  }
+
+  /** Regio names intersecting the geometry, ordered by intersection area descending. */
+  public List&lt;String&gt; getRegios(Geometry geometry) {
+<span class="nc" id="L164">    return getFeaturesOrderedByIntersectionAreaDescending(geometry, regioFeatures).stream()</span>
+<span class="nc" id="L165">        .map(f -&gt; (String) f.getAttribute(regiosPropertyName))</span>
+<span class="nc" id="L166">        .toList();</span>
+  }
+
+  /** Woonmilieu ABF13 values intersecting the geometry, ordered by intersection area descending. */
+  public List&lt;String&gt; getWoonmilieus(Geometry geometry) {
+<span class="nc" id="L171">    return getFeaturesOrderedByIntersectionAreaDescending(geometry, woonmilieuFeatures).stream()</span>
+<span class="nc" id="L172">        .map(f -&gt; (Integer) f.getAttribute(woonmilieuPropertyName))</span>
+<span class="nc" id="L173">        .distinct()</span>
+<span class="nc" id="L174">        .map(PlanregistratieAutofillService::woonmilieuCodeToEnumValue)</span>
+<span class="nc" id="L175">        .toList();</span>
+  }
+
+<span class="pc" id="L178">  private static final Map&lt;Integer, String&gt; woonmilieuCodeValueMap = Map.of(</span>
+<span class="fc" id="L179">      2, &quot;Centrum&quot;,</span>
+<span class="fc" id="L180">      6, &quot;Stedelijk Compact&quot;,</span>
+<span class="fc" id="L181">      7, &quot;Stedelijk Grondgebonden&quot;,</span>
+<span class="fc" id="L182">      8, &quot;Stedelijk met Groen&quot;,</span>
+<span class="fc" id="L183">      9, &quot;Landelijk of Dorps bij de stad&quot;,</span>
+<span class="fc" id="L184">      10, &quot;Dorps&quot;,</span>
+<span class="fc" id="L185">      11, &quot;Landelijk&quot;);</span>
+
+  private static String woonmilieuCodeToEnumValue(Integer code) {
+<span class="nc bnc" id="L188" title="All 2 branches missed.">    return code == null</span>
+<span class="nc" id="L189">        ? &quot;Geen Woonmilieu&quot;</span>
+<span class="nc" id="L190">        : Objects.requireNonNullElse(woonmilieuCodeValueMap.get(code), &quot;Geen Woonmilieu&quot;);</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

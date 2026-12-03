@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang=""><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ValidationError.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Aggregate Test Coverage</a> &gt; <a href="index.source.html" class="el_package">nl.b3p.planmonitorwonen.api.validation</a> &gt; <span class="el_source">ValidationError.java</span></div><h1>ValidationError.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Provincie Zeeland
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+package nl.b3p.planmonitorwonen.api.validation;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+/**
+ * A validation error for a field of the request body.
+ *
+ * @param field the field, for example &quot;plantype&quot; or &quot;aantallen.woningType.Eengezins.gepland&quot;
+ * @param message a message for the user, in Dutch
+ */
+@Schema(description = &quot;Fout in een veld van de planregistratie&quot;)
+<span class="fc" id="L18">public record ValidationError(</span>
+    @Schema(
+        description = &quot;Pad van het veld in de request body&quot;,
+        example = &quot;aantallen.woningType.Eengezins.gepland&quot;,
+        requiredMode = Schema.RequiredMode.REQUIRED)
+    String field,
+
+    @Schema(
+        description = &quot;Nederlandstalige melding voor de gebruiker&quot;,
+        example = &quot;Gepland mag niet negatief zijn&quot;,
+        requiredMode = Schema.RequiredMode.REQUIRED)
+    String message) {}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

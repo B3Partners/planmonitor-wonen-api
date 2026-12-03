@@ -1,0 +1,347 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang=""><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Planregistratie.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Aggregate Test Coverage</a> &gt; <a href="index.source.html" class="el_package">nl.b3p.planmonitorwonen.api.model</a> &gt; <span class="el_source">Planregistratie.java</span></div><h1>Planregistratie.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2024 Provincie Zeeland
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+package nl.b3p.planmonitorwonen.api.model;
+
+import static io.swagger.v3.oas.annotations.media.Schema.AccessMode.READ_ONLY;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.OffsetDateTime;
+import nl.b3p.planmonitorwonen.api.validation.PlanregistratieValidator;
+
+/**
+ * A planregistratie (woningbouwplan). The same model is used for the request body of a PUT and the responses, the
+ * fields filled in by the server are read-only.
+ */
+@Schema(description = &quot;&quot;&quot;
+Een planregistratie (woningbouwplan). Hetzelfde model wordt gebruikt voor de request body van een PUT en de responses.
+
+Verplicht in een PUT zijn `planNaam`, `gemeente`, `geometrie`, `plantype` en `statusPlanologisch`. De overige velden
+zijn optioneel: weglaten of `null` betekent niet ingevuld, maar een ingevulde waarde moet geldig zijn. Een PUT
+vervangt de hele planregistratie, een weggelaten veld wordt dus leeggemaakt.
+
+De server vult zelf in: `provincie` (op basis van de gemeente), `vertrouwelijkheid` (`Openbaar` als niet opgegeven),
+`regio` en `beoogdWoonmilieuAbf13` (op basis van de geometrie als niet opgegeven) en de read-only velden `creator`,
+`createdAt`, `editor` en `editedAt`. Read-only velden in een request worden genegeerd.&quot;&quot;&quot;)
+<span class="fc" id="L30">public final class Planregistratie {</span>
+  @Schema(
+      description =
+          &quot;UUID van de planregistratie. Optioneel in de request body, maar indien opgegeven gelijk aan het&quot;
+              + &quot; id in het pad&quot;,
+      format = &quot;uuid&quot;,
+      example = &quot;0b5c1d0e-3f43-4e4a-9a6e-2f1f6b6d2a10&quot;)
+  private String id;
+
+  @Schema(
+      description = &quot;Begrenzing van het plan als WKT polygoon in RD New (EPSG:28992). Moet een geldige polygoon&quot;
+          + &quot; zijn die (deels) in de gemeente ligt&quot;,
+      requiredMode = Schema.RequiredMode.REQUIRED,
+      example = &quot;POLYGON ((31400 391900, 31600 391900, 31600 392100, 31400 392100, 31400 391900))&quot;)
+  private String geometrie;
+
+  @Schema(description = &quot;Gebruikersnaam die de planregistratie heeft aangemaakt&quot;, accessMode = READ_ONLY)
+  private String creator;
+
+  @Schema(description = &quot;Tijdstip van aanmaken&quot;, accessMode = READ_ONLY)
+  private OffsetDateTime createdAt;
+
+  @Schema(description = &quot;Gebruikersnaam die de planregistratie het laatst heeft opgeslagen&quot;, accessMode = READ_ONLY)
+  private String editor;
+
+  @Schema(description = &quot;Tijdstip van het laatst opslaan&quot;, accessMode = READ_ONLY)
+  private OffsetDateTime editedAt;
+
+  @Schema(
+      description = &quot;Naam van het plan, uniek voor alle gemeentes&quot;,
+      requiredMode = Schema.RequiredMode.REQUIRED,
+      minLength = PlanregistratieValidator.PLAN_NAAM_MIN_LENGTH,
+      example = &quot;Stationsgebied fase 1&quot;)
+  private String planNaam;
+
+  @Schema(
+      description = &quot;Provincie van de gemeente, ingevuld door de server&quot;,
+      accessMode = READ_ONLY,
+      example = &quot;Zeeland&quot;)
+  private String provincie;
+
+  @Schema(
+      description = &quot;Naam van de gemeente, zoals in de Bestuurlijke Gebieden van het Kadaster. De gebruiker moet&quot;
+          + &quot; autorisatie hebben voor deze gemeente&quot;,
+      requiredMode = Schema.RequiredMode.REQUIRED,
+      example = &quot;Middelburg&quot;)
+  private String gemeente;
+
+  @Schema(description = &quot;Regio waarin het plan ligt. Als niet opgegeven afgeleid van de geometrie&quot;)
+  private String regio;
+
+  @Schema(description = &quot;Plaats waarin het plan ligt&quot;, example = &quot;Middelburg&quot;)
+  private String plaatsnaam;
+
+  @Schema(description = &quot;Wie de plangegevens mag zien. Als niet opgegeven `Openbaar`&quot;)
+  private String vertrouwelijkheid;
+
+  @Schema(description = &quot;Type opdrachtgever&quot;)
+  private String opdrachtgeverType;
+
+  @Schema(description = &quot;Naam van de opdrachtgever&quot;)
+  private String opdrachtgeverNaam;
+
+  @Schema(description = &quot;Opmerkingen&quot;)
+  private String opmerkingen;
+
+  @Schema(description = &quot;Het meest dominante plantype&quot;, requiredMode = Schema.RequiredMode.REQUIRED)
+  private String plantype;
+
+  @Schema(description = &quot;Bestemmingsplan&quot;)
+  private String bestemmingsplan;
+
+  @Schema(description = &quot;Projectfase waarin het plan zich bevindt&quot;)
+  private String statusProject;
+
+  @Schema(description = &quot;Planologische status van het plan&quot;, requiredMode = Schema.RequiredMode.REQUIRED)
+  private String statusPlanologisch;
+
+  @Schema(description = &quot;Knelpunten bij de realisatie van het plan&quot;)
+  private String[] knelpuntenMeerkeuze;
+
+  @Schema(
+      description =
+          &quot;Beoogd woonmilieu volgens de ABF-typologie met 13 woonmilieus. Als niet opgegeven afgeleid van&quot;
+              + &quot; de geometrie&quot;)
+  private String beoogdWoonmilieuAbf13;
+
+  @Schema(description = &quot;Aantal studentenwoningen&quot;, minimum = &quot;0&quot;)
+  private Integer aantalStudentenwoningen;
+
+  @Schema(description = &quot;Of het plan een sleutelproject is&quot;)
+  private Boolean sleutelproject;
+
+  /** Not included in the JSON output when not loaded. */
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  @Schema(
+      description = &quot;Aantallen woningen. In een response alleen bij een enkele planregistratie of bij&quot;
+          + &quot; `GET /planregistraties?details=true`. Een PUT vervangt alle aantallen, weglaten betekent geen aantallen&quot;
+          + &quot; ingevuld&quot;)
+  private Aantallen aantallen;
+
+  public String getId() {
+<span class="fc" id="L132">    return id;</span>
+  }
+
+  public Planregistratie setId(String id) {
+<span class="fc" id="L136">    this.id = id;</span>
+<span class="fc" id="L137">    return this;</span>
+  }
+
+  public String getGeometrie() {
+<span class="fc" id="L141">    return geometrie;</span>
+  }
+
+  public Planregistratie setGeometrie(String geometrie) {
+<span class="fc" id="L145">    this.geometrie = geometrie;</span>
+<span class="fc" id="L146">    return this;</span>
+  }
+
+  public String getCreator() {
+<span class="fc" id="L150">    return creator;</span>
+  }
+
+  public Planregistratie setCreator(String creator) {
+<span class="fc" id="L154">    this.creator = creator;</span>
+<span class="fc" id="L155">    return this;</span>
+  }
+
+  public OffsetDateTime getCreatedAt() {
+<span class="fc" id="L159">    return createdAt;</span>
+  }
+
+  public Planregistratie setCreatedAt(OffsetDateTime createdAt) {
+<span class="fc" id="L163">    this.createdAt = createdAt;</span>
+<span class="fc" id="L164">    return this;</span>
+  }
+
+  public String getEditor() {
+<span class="fc" id="L168">    return editor;</span>
+  }
+
+  public Planregistratie setEditor(String editor) {
+<span class="fc" id="L172">    this.editor = editor;</span>
+<span class="fc" id="L173">    return this;</span>
+  }
+
+  public OffsetDateTime getEditedAt() {
+<span class="fc" id="L177">    return editedAt;</span>
+  }
+
+  public Planregistratie setEditedAt(OffsetDateTime editedAt) {
+<span class="fc" id="L181">    this.editedAt = editedAt;</span>
+<span class="fc" id="L182">    return this;</span>
+  }
+
+  public String getPlanNaam() {
+<span class="fc" id="L186">    return planNaam;</span>
+  }
+
+  public Planregistratie setPlanNaam(String planNaam) {
+<span class="fc" id="L190">    this.planNaam = planNaam;</span>
+<span class="fc" id="L191">    return this;</span>
+  }
+
+  public String getProvincie() {
+<span class="fc" id="L195">    return provincie;</span>
+  }
+
+  public Planregistratie setProvincie(String provincie) {
+<span class="fc" id="L199">    this.provincie = provincie;</span>
+<span class="fc" id="L200">    return this;</span>
+  }
+
+  public String getGemeente() {
+<span class="fc" id="L204">    return gemeente;</span>
+  }
+
+  public Planregistratie setGemeente(String gemeente) {
+<span class="fc" id="L208">    this.gemeente = gemeente;</span>
+<span class="fc" id="L209">    return this;</span>
+  }
+
+  public String getRegio() {
+<span class="fc" id="L213">    return regio;</span>
+  }
+
+  public Planregistratie setRegio(String regio) {
+<span class="fc" id="L217">    this.regio = regio;</span>
+<span class="fc" id="L218">    return this;</span>
+  }
+
+  public String getPlaatsnaam() {
+<span class="fc" id="L222">    return plaatsnaam;</span>
+  }
+
+  public Planregistratie setPlaatsnaam(String plaatsnaam) {
+<span class="fc" id="L226">    this.plaatsnaam = plaatsnaam;</span>
+<span class="fc" id="L227">    return this;</span>
+  }
+
+  public String getVertrouwelijkheid() {
+<span class="fc" id="L231">    return vertrouwelijkheid;</span>
+  }
+
+  public Planregistratie setVertrouwelijkheid(String vertrouwelijkheid) {
+<span class="fc" id="L235">    this.vertrouwelijkheid = vertrouwelijkheid;</span>
+<span class="fc" id="L236">    return this;</span>
+  }
+
+  public String getOpdrachtgeverType() {
+<span class="fc" id="L240">    return opdrachtgeverType;</span>
+  }
+
+  public Planregistratie setOpdrachtgeverType(String opdrachtgeverType) {
+<span class="fc" id="L244">    this.opdrachtgeverType = opdrachtgeverType;</span>
+<span class="fc" id="L245">    return this;</span>
+  }
+
+  public String getOpdrachtgeverNaam() {
+<span class="fc" id="L249">    return opdrachtgeverNaam;</span>
+  }
+
+  public Planregistratie setOpdrachtgeverNaam(String opdrachtgeverNaam) {
+<span class="fc" id="L253">    this.opdrachtgeverNaam = opdrachtgeverNaam;</span>
+<span class="fc" id="L254">    return this;</span>
+  }
+
+  public String getOpmerkingen() {
+<span class="fc" id="L258">    return opmerkingen;</span>
+  }
+
+  public Planregistratie setOpmerkingen(String opmerkingen) {
+<span class="fc" id="L262">    this.opmerkingen = opmerkingen;</span>
+<span class="fc" id="L263">    return this;</span>
+  }
+
+  public String getPlantype() {
+<span class="fc" id="L267">    return plantype;</span>
+  }
+
+  public Planregistratie setPlantype(String plantype) {
+<span class="fc" id="L271">    this.plantype = plantype;</span>
+<span class="fc" id="L272">    return this;</span>
+  }
+
+  public String getBestemmingsplan() {
+<span class="fc" id="L276">    return bestemmingsplan;</span>
+  }
+
+  public Planregistratie setBestemmingsplan(String bestemmingsplan) {
+<span class="fc" id="L280">    this.bestemmingsplan = bestemmingsplan;</span>
+<span class="fc" id="L281">    return this;</span>
+  }
+
+  public String getStatusProject() {
+<span class="fc" id="L285">    return statusProject;</span>
+  }
+
+  public Planregistratie setStatusProject(String statusProject) {
+<span class="fc" id="L289">    this.statusProject = statusProject;</span>
+<span class="fc" id="L290">    return this;</span>
+  }
+
+  public String getStatusPlanologisch() {
+<span class="fc" id="L294">    return statusPlanologisch;</span>
+  }
+
+  public Planregistratie setStatusPlanologisch(String statusPlanologisch) {
+<span class="fc" id="L298">    this.statusPlanologisch = statusPlanologisch;</span>
+<span class="fc" id="L299">    return this;</span>
+  }
+
+  public String[] getKnelpuntenMeerkeuze() {
+<span class="fc" id="L303">    return knelpuntenMeerkeuze;</span>
+  }
+
+  public Planregistratie setKnelpuntenMeerkeuze(String[] knelpuntenMeerkeuze) {
+<span class="fc" id="L307">    this.knelpuntenMeerkeuze = knelpuntenMeerkeuze;</span>
+<span class="fc" id="L308">    return this;</span>
+  }
+
+  public String getBeoogdWoonmilieuAbf13() {
+<span class="fc" id="L312">    return beoogdWoonmilieuAbf13;</span>
+  }
+
+  public Planregistratie setBeoogdWoonmilieuAbf13(String beoogdWoonmilieuAbf13) {
+<span class="fc" id="L316">    this.beoogdWoonmilieuAbf13 = beoogdWoonmilieuAbf13;</span>
+<span class="fc" id="L317">    return this;</span>
+  }
+
+  public Integer getAantalStudentenwoningen() {
+<span class="fc" id="L321">    return aantalStudentenwoningen;</span>
+  }
+
+  public Planregistratie setAantalStudentenwoningen(Integer aantalStudentenwoningen) {
+<span class="fc" id="L325">    this.aantalStudentenwoningen = aantalStudentenwoningen;</span>
+<span class="fc" id="L326">    return this;</span>
+  }
+
+  public Boolean getSleutelproject() {
+<span class="fc" id="L330">    return sleutelproject;</span>
+  }
+
+  public Planregistratie setSleutelproject(Boolean sleutelproject) {
+<span class="fc" id="L334">    this.sleutelproject = sleutelproject;</span>
+<span class="fc" id="L335">    return this;</span>
+  }
+
+  public Aantallen getAantallen() {
+<span class="fc" id="L339">    return aantallen;</span>
+  }
+
+  public Planregistratie setAantallen(Aantallen aantallen) {
+<span class="fc" id="L343">    this.aantallen = aantallen;</span>
+<span class="fc" id="L344">    return this;</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

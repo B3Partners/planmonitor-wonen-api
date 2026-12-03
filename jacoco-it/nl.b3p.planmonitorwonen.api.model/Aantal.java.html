@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Aantal.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Planmonitor Wonen API</a> &gt; <a href="index.source.html" class="el_package">nl.b3p.planmonitorwonen.api.model</a> &gt; <span class="el_source">Aantal.java</span></div><h1>Aantal.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Provincie Zeeland
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+package nl.b3p.planmonitorwonen.api.model;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.Objects;
+import java.util.SortedMap;
+import java.util.TreeMap;
+import nl.b3p.planmonitorwonen.api.validation.AantallenValidator;
+
+/**
+ * Number of dwellings for a plancategorie. A year left out of perJaar is not filled in, a year with 0 is filled in as
+ * zero. For the totals both count as zero.
+ *
+ * @param gepland total number of planned dwellings, null is the same as 0
+ * @param gerealiseerd number of dwellings already realised, null is the same as 0
+ * @param perJaar planned number of dwellings per year of delivery (fasering), years with a null value are left out
+ */
+@Schema(
+    description = &quot;Aantal woningen van een categorie. In een response zijn `gepland` en `gerealiseerd` altijd&quot;
+        + &quot; ingevuld en `perJaar` bevat alleen ingevulde jaren&quot;)
+public record Aantal(
+    @Schema(
+        description = &quot;Totaal aantal geplande woningen, weglaten of `null` telt als 0&quot;,
+        minimum = &quot;0&quot;,
+        example = &quot;20&quot;)
+    Integer gepland,
+
+    @Schema(
+        description =
+            &quot;Aantal al gerealiseerde woningen, niet meer dan `gepland`. Weglaten of `null` telt als&quot; + &quot; 0&quot;,
+        minimum = &quot;0&quot;,
+        example = &quot;0&quot;)
+    Integer gerealiseerd,
+
+    @Schema(
+        description = &quot;Aantal geplande woningen per jaar van oplevering (fasering), van &quot;
+            + AantallenValidator.EERSTE_JAAR
+            + &quot; tot en met &quot;
+            + AantallenValidator.LAATSTE_JAAR
+            + &quot;. Een jaar weglaten of `null` betekent niet ingevuld, voor het totaal telt dat als 0. Behalve bij&quot;
+            + &quot; sloop moet het totaal gelijk zijn aan `gepland` min `gerealiseerd`&quot;,
+        example = &quot;{\&quot;2027\&quot;: 10, \&quot;2028\&quot;: 10}&quot;)
+    SortedMap&lt;Integer, Integer&gt; perJaar) {
+<span class="nc" id="L49">  public Aantal {</span>
+<span class="nc" id="L50">    gepland = Objects.requireNonNullElse(gepland, 0);</span>
+<span class="nc" id="L51">    gerealiseerd = Objects.requireNonNullElse(gerealiseerd, 0);</span>
+<span class="nc" id="L52">    SortedMap&lt;Integer, Integer&gt; filled = new TreeMap&lt;&gt;();</span>
+<span class="nc bnc" id="L53" title="All 2 branches missed.">    if (perJaar != null) {</span>
+<span class="nc" id="L54">      perJaar.entrySet().stream()</span>
+<span class="nc bnc" id="L55" title="All 4 branches missed.">          .filter(e -&gt; e.getKey() != null &amp;&amp; e.getValue() != null)</span>
+<span class="nc" id="L56">          .forEach(e -&gt; filled.put(e.getKey(), e.getValue()));</span>
+    }
+<span class="nc" id="L58">    perJaar = filled;</span>
+<span class="nc" id="L59">  }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang=""><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Aantallen.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Aggregate Test Coverage</a> &gt; <a href="index.source.html" class="el_package">nl.b3p.planmonitorwonen.api.model</a> &gt; <span class="el_source">Aantallen.java</span></div><h1>Aantallen.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Provincie Zeeland
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+package nl.b3p.planmonitorwonen.api.model;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.Map;
+
+/**
+ * Numbers of dwellings of a planregistratie. The maps are keyed by the category value, for example &quot;Eengezins&quot; for
+ * woningType. A category left out (or null) is not filled in, a category with an {@link Aantal} of 0 is filled in as
+ * zero. For the totals both count as zero. Categories not filled in are left out of the JSON output.
+ *
+ * @param bruto bruto plancapaciteit, the total number of dwellings added by the plan (stored as plancategorie
+ *     &quot;Nieuwbouw&quot;)
+ * @param sloop number of dwellings demolished
+ * @param woningType dwellings by woningtype, should add up to bruto
+ * @param wonenEnZorg dwellings by suitability for elderly and care, should add up to bruto
+ * @param flexwoningen dwellings by temporary or permanent, should add up to bruto
+ * @param betaalbaarheid dwellings by price segment, should add up to bruto
+ */
+@JsonInclude(JsonInclude.Include.NON_EMPTY)
+@Schema(description = &quot;&quot;&quot;
+Aantallen woningen van een planregistratie. Een categorie weglaten of `null` betekent niet ingevuld, een categorie
+met aantal 0 is ingevuld als nul. Voor de totalen tellen beide als nul. Niet ingevulde categorieën worden in een
+response weggelaten.
+
+Regels:
+- aantallen zijn niet negatief en `gerealiseerd` is niet meer dan `gepland`
+- behalve bij sloop is het totaal van `perJaar` gelijk aan `gepland` min `gerealiseerd`
+- voor `woningType`, `wonenEnZorg`, `flexwoningen` en `betaalbaarheid` is het totaal `gepland` van de categorieën
+gelijk aan `gepland` van `bruto`, en het totaal per jaar gelijk aan `bruto` in dat jaar. Als `bruto` meer dan 0 is
+moeten deze groepen dus allemaal ingevuld worden&quot;&quot;&quot;)
+<span class="fc" id="L38">public record Aantallen(</span>
+    @Schema(
+        description = &quot;Bruto plancapaciteit: het totaal aantal woningen dat binnen het plan gerealiseerd wordt,&quot;
+            + &quot; door nieuwbouw, transformatie of splitsing&quot;)
+    Aantal bruto,
+
+    @Schema(description = &quot;Aantal woningen dat gesloopt wordt&quot;)
+    Aantal sloop,
+
+    @Schema(description = &quot;Woningen per woningtype&quot;) Map&lt;String, Aantal&gt; woningType,
+
+    @Schema(description = &quot;Woningen per geschiktheid voor ouderen en zorg&quot;)
+    Map&lt;String, Aantal&gt; wonenEnZorg,
+
+    @Schema(description = &quot;Woningen per tijdelijk (flexwoningen) of permanent&quot;)
+    Map&lt;String, Aantal&gt; flexwoningen,
+
+    @Schema(description = &quot;Woningen per prijssegment&quot;) Map&lt;String, Aantal&gt; betaalbaarheid) {}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

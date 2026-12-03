@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang=""><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlanregistratieController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Aggregate Test Coverage</a> &gt; <a href="index.source.html" class="el_package">nl.b3p.planmonitorwonen.api.controller</a> &gt; <span class="el_source">PlanregistratieController.java</span></div><h1>PlanregistratieController.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2024 Provincie Zeeland
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+package nl.b3p.planmonitorwonen.api.controller;
+
+import static nl.b3p.planmonitorwonen.api.configuration.ApiVersionConfiguration.MAJOR_VERSION;
+import static nl.b3p.planmonitorwonen.api.configuration.OpenApiConfiguration.FORBIDDEN;
+import static nl.b3p.planmonitorwonen.api.configuration.OpenApiConfiguration.NOT_FOUND;
+import static nl.b3p.planmonitorwonen.api.configuration.OpenApiConfiguration.PLANREGISTRATIE_EXAMPLE;
+import static nl.b3p.planmonitorwonen.api.configuration.OpenApiConfiguration.PROBLEM_JSON;
+import static nl.b3p.planmonitorwonen.api.configuration.OpenApiConfiguration.UNAUTHORIZED;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.CREATED;
+import static org.springframework.http.HttpStatus.OK;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.lang.invoke.MethodHandles;
+import java.util.List;
+import java.util.UUID;
+import nl.b3p.planmonitorwonen.api.PlanmonitorWonenDatabaseService;
+import nl.b3p.planmonitorwonen.api.model.Planregistratie;
+import nl.b3p.planmonitorwonen.api.model.ProblemDetailSchema;
+import nl.b3p.planmonitorwonen.api.security.PlanmonitorAuthenticationService;
+import nl.b3p.planmonitorwonen.api.service.PlanregistratieCompletionService;
+import nl.b3p.planmonitorwonen.api.validation.EnumValues;
+import nl.b3p.planmonitorwonen.api.validation.PlanNaamInUseException;
+import nl.b3p.planmonitorwonen.api.validation.PlanregistratieValidationException;
+import nl.b3p.planmonitorwonen.api.validation.PlanregistratieValidator;
+import nl.b3p.planmonitorwonen.api.validation.ValidationError;
+import org.locationtech.jts.io.ParseException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping(path = &quot;${planmonitor-wonen-api.base-path}/{version}&quot;, version = MAJOR_VERSION)
+@Profile(&quot;!test&quot;)
+@Tag(name = &quot;Planregistraties&quot;, description = &quot;Opvragen, aanleveren en verwijderen van planregistraties&quot;)
+public class PlanregistratieController {
+<span class="fc" id="L60">  private static final Logger logger =</span>
+<span class="fc" id="L61">      LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());</span>
+
+  private final PlanmonitorAuthenticationService authenticationService;
+  private final PlanmonitorWonenDatabaseService pmwDb;
+  private final PlanregistratieCompletionService completionService;
+  private final EnumValues enumValues;
+
+  public PlanregistratieController(
+      PlanmonitorAuthenticationService authenticationService,
+      PlanmonitorWonenDatabaseService planmonitorWonenDatabaseService,
+      PlanregistratieCompletionService completionService,
+<span class="fc" id="L72">      EnumValues enumValues) {</span>
+<span class="fc" id="L73">    this.authenticationService = authenticationService;</span>
+<span class="fc" id="L74">    this.pmwDb = planmonitorWonenDatabaseService;</span>
+<span class="fc" id="L75">    this.completionService = completionService;</span>
+<span class="fc" id="L76">    this.enumValues = enumValues;</span>
+<span class="fc" id="L77">  }</span>
+
+  @GetMapping(path = &quot;/planregistraties&quot;)
+  @Operation(
+      summary = &quot;Alle planregistraties die de gebruiker mag inzien&quot;,
+      description = &quot;Voor een gemeentegebruiker de planregistraties van de gemeentes waarvoor de gebruiker&quot;
+          + &quot; autorisatie heeft, voor een provinciegebruiker de planregistraties van de provincie.&quot;)
+  @ApiResponse(responseCode = &quot;200&quot;, description = &quot;De planregistraties&quot;)
+  @ApiResponse(responseCode = &quot;401&quot;, ref = UNAUTHORIZED)
+  @ApiResponse(responseCode = &quot;403&quot;, ref = FORBIDDEN)
+  public List&lt;Planregistratie&gt; planregistraties(
+      @Parameter(description = &quot;Ook de aantallen van de planregistraties teruggeven&quot;)
+          @RequestParam(required = false)
+          boolean details) {
+<span class="nc" id="L91">    PlanmonitorAuthenticationService.PlanmonitorAuthentication auth =</span>
+<span class="nc" id="L92">        authenticationService.requirePlanmonitorUser();</span>
+<span class="nc bnc" id="L93" title="All 2 branches missed.">    if (auth.isProvincie()) {</span>
+<span class="nc" id="L94">      return pmwDb.getPlanregistratiesForProvincie(details);</span>
+    } else {
+<span class="nc" id="L96">      return pmwDb.getPlanregistratiesForGemeentes(auth.gemeentes(), details);</span>
+    }
+  }
+
+  @GetMapping(path = &quot;/planregistratie/{id}&quot;)
+  @Operation(summary = &quot;Een planregistratie met de aantallen&quot;)
+  @ApiResponse(responseCode = &quot;200&quot;, description = &quot;De planregistratie&quot;)
+  @ApiResponse(responseCode = &quot;401&quot;, ref = UNAUTHORIZED)
+  @ApiResponse(responseCode = &quot;403&quot;, ref = FORBIDDEN)
+  @ApiResponse(responseCode = &quot;404&quot;, ref = NOT_FOUND)
+  public Planregistratie planregistratie(
+      @Parameter(description = &quot;UUID van de planregistratie&quot;) @PathVariable(&quot;id&quot;) UUID id) {
+<span class="nc" id="L108">    PlanmonitorAuthenticationService.PlanmonitorAuthentication auth =</span>
+<span class="nc" id="L109">        authenticationService.requirePlanmonitorUser();</span>
+
+<span class="nc" id="L111">    Planregistratie planregistratie = pmwDb.getPlanregistratie(id.toString())</span>
+<span class="nc" id="L112">        .orElseThrow(() -&gt; new ResponseStatusException(HttpStatus.NOT_FOUND));</span>
+
+<span class="nc bnc" id="L114" title="All 4 branches missed.">    if (!auth.isProvincie() &amp;&amp; !auth.gemeentes().contains(planregistratie.getGemeente())) {</span>
+<span class="nc" id="L115">      logger.warn(</span>
+          &quot;Gemeente user \&quot;{}\&quot; with authorization for gemeentes {} tried to access plan id {} of gemeente {}, denied&quot;,
+<span class="nc" id="L117">          auth.authentication().getName(),</span>
+<span class="nc" id="L118">          auth.gemeentes(),</span>
+          id,
+<span class="nc" id="L120">          planregistratie.getGemeente());</span>
+<span class="nc" id="L121">      throw new ResponseStatusException(HttpStatus.NOT_FOUND);</span>
+    }
+<span class="nc" id="L123">    return planregistratie;</span>
+  }
+
+  /**
+   * Creates or replaces a planregistratie. Returns the saved planregistratie including the fields filled in by the
+   * server, with status 201 when it was created and 200 when it was replaced.
+   */
+  @PutMapping(path = &quot;/planregistratie/{id}&quot;)
+  @Operation(summary = &quot;Een planregistratie aanmaken of vervangen&quot;, description = &quot;&quot;&quot;
+Maakt een planregistratie aan met het id in het pad, of vervangt de bestaande planregistratie met dat id in zijn
+geheel, inclusief de aantallen. Het id wordt door de client gekozen.
+
+De response bevat de opgeslagen planregistratie, inclusief de velden die door de server zijn ingevuld.&quot;&quot;&quot;)
+  @io.swagger.v3.oas.annotations.parameters.RequestBody(
+      content =
+          @Content(
+              schema = @Schema(implementation = Planregistratie.class),
+              examples = @ExampleObject(name = &quot;Planregistratie&quot;, ref = PLANREGISTRATIE_EXAMPLE)))
+  @ApiResponse(
+      responseCode = &quot;200&quot;,
+      description = &quot;De bestaande planregistratie is vervangen&quot;,
+      content = @Content(schema = @Schema(implementation = Planregistratie.class)))
+  @ApiResponse(
+      responseCode = &quot;201&quot;,
+      description = &quot;De planregistratie is aangemaakt&quot;,
+      content = @Content(schema = @Schema(implementation = Planregistratie.class)))
+  @ApiResponse(
+      responseCode = &quot;400&quot;,
+      description =
+          &quot;Ongeldige planregistratie, met de fouten per veld in `errors`. Ook bij ongeldige JSON, een&quot;
+              + &quot; ongeldig UUID of een id in de body dat niet gelijk is aan het id in het pad, dan zonder `errors`&quot;,
+      content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetailSchema.class)))
+  @ApiResponse(responseCode = &quot;401&quot;, ref = UNAUTHORIZED)
+  @ApiResponse(
+      responseCode = &quot;403&quot;,
+      description = &quot;Geen toegang: de gebruiker heeft geen autorisatie voor Planmonitor Wonen of voor de gemeente&quot;
+          + &quot; van de planregistratie, de bestaande planregistratie met dit id is van een andere gemeente, of de&quot;
+          + &quot; gebruiker is een provinciegebruiker (alleen lezen)&quot;,
+      content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetailSchema.class)))
+  @ApiResponse(
+      responseCode = &quot;409&quot;,
+      description = &quot;Er bestaat al een andere planregistratie met dezelfde plannaam (uniek voor alle gemeentes),&quot;
+          + &quot; met een fout voor `planNaam` in `errors`&quot;,
+      content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetailSchema.class)))
+  public ResponseEntity&lt;Planregistratie&gt; put(
+      @Parameter(description = &quot;UUID van de planregistratie&quot;) @PathVariable(&quot;id&quot;) UUID id,
+      @RequestBody Planregistratie planregistratie)
+      throws ParseException {
+
+    // Authenticate before validating, so a client which is not logged in gets a 401 instead of a 400
+<span class="fc" id="L173">    PlanmonitorAuthenticationService.PlanmonitorAuthentication auth =</span>
+<span class="fc" id="L174">        authenticationService.requirePlanmonitorUser();</span>
+
+<span class="pc bpc" id="L176" title="1 of 4 branches missed.">    if (planregistratie.getId() != null &amp;&amp; !isSameUuid(id, planregistratie.getId())) {</span>
+<span class="fc" id="L177">      logger.info(</span>
+          &quot;User \&quot;{}\&quot; tried to save plan id {} with id {} in the body, rejected&quot;,
+<span class="fc" id="L179">          auth.authentication().getName(),</span>
+          id,
+<span class="fc" id="L181">          planregistratie.getId());</span>
+<span class="fc" id="L182">      throw new ResponseStatusException(BAD_REQUEST, &quot;Id in de body komt niet overeen met het id in het pad&quot;);</span>
+    }
+<span class="fc" id="L184">    planregistratie.setId(id.toString());</span>
+
+<span class="fc" id="L186">    List&lt;ValidationError&gt; errors = PlanregistratieValidator.validate(planregistratie, enumValues);</span>
+<span class="fc bfc" id="L187" title="All 2 branches covered.">    if (!errors.isEmpty()) {</span>
+<span class="fc" id="L188">      logRejected(auth, planregistratie, errors);</span>
+<span class="fc" id="L189">      throw new PlanregistratieValidationException(errors);</span>
+    }
+
+<span class="pc bpc" id="L192" title="1 of 2 branches missed.">    if (auth.isProvincie()) {</span>
+<span class="nc" id="L193">      logger.warn(</span>
+          &quot;Provincie user \&quot;{}\&quot; tried to save plan id {}, denied&quot;,
+<span class="nc" id="L195">          auth.authentication().getName(),</span>
+          id);
+<span class="nc" id="L197">      throw new ResponseStatusException(HttpStatus.FORBIDDEN);</span>
+    }
+
+<span class="pc bpc" id="L200" title="1 of 2 branches missed.">    if (!auth.gemeentes().contains(planregistratie.getGemeente())) {</span>
+<span class="nc" id="L201">      logger.warn(</span>
+          &quot;Gemeente user \&quot;{}\&quot; with authorization for gemeentes {} tried to save plan id {}, name \&quot;{}\&quot; with gemeente value {}, denied&quot;,
+<span class="nc" id="L203">          auth.authentication().getName(),</span>
+<span class="nc" id="L204">          auth.gemeentes(),</span>
+          id,
+<span class="nc" id="L206">          planregistratie.getPlanNaam(),</span>
+<span class="nc" id="L207">          planregistratie.getGemeente());</span>
+<span class="nc" id="L208">      throw new ResponseStatusException(HttpStatus.FORBIDDEN);</span>
+    }
+
+<span class="fc" id="L211">    String gemeente = pmwDb.getPlanregistratieGemeente(id.toString());</span>
+
+<span class="pc bpc" id="L213" title="2 of 6 branches missed.">    if (gemeente != null &amp;&amp; !auth.isProvincie() &amp;&amp; !auth.gemeentes().contains(gemeente)) {</span>
+<span class="nc" id="L214">      logger.warn(</span>
+          &quot;Gemeente user \&quot;{}\&quot; with authorization for gemeentes {} tried to update plan id {}, name \&quot;{}\&quot; of gemeente {}, denied&quot;,
+<span class="nc" id="L216">          auth.authentication().getName(),</span>
+<span class="nc" id="L217">          auth.gemeentes(),</span>
+          id,
+<span class="nc" id="L219">          planregistratie.getPlanNaam(),</span>
+          gemeente);
+<span class="nc" id="L221">      throw new ResponseStatusException(HttpStatus.FORBIDDEN);</span>
+    }
+
+    try {
+<span class="fc" id="L225">      completionService.complete(planregistratie);</span>
+<span class="nc" id="L226">    } catch (PlanregistratieValidationException e) {</span>
+<span class="nc" id="L227">      logRejected(auth, planregistratie, e.getErrors());</span>
+<span class="nc" id="L228">      throw e;</span>
+<span class="fc" id="L229">    }</span>
+<span class="fc bfc" id="L230" title="All 2 branches covered.">    boolean created = gemeente == null;</span>
+    try {
+<span class="fc" id="L232">      pmwDb.insertPlanregistratie(planregistratie, auth.authentication().getName());</span>
+<span class="fc" id="L233">    } catch (PlanNaamInUseException e) {</span>
+<span class="fc" id="L234">      logger.info(</span>
+          &quot;User \&quot;{}\&quot; tried to save plan id {} with name \&quot;{}\&quot; already in use by another plan, rejected&quot;,
+<span class="fc" id="L236">          auth.authentication().getName(),</span>
+          id,
+<span class="fc" id="L238">          planregistratie.getPlanNaam());</span>
+<span class="fc" id="L239">      throw e;</span>
+<span class="fc" id="L240">    }</span>
+<span class="fc" id="L241">    Planregistratie saved = pmwDb.getPlanregistratie(id.toString())</span>
+<span class="pc" id="L242">        .orElseThrow(() -&gt; new IllegalStateException(&quot;Saved planregistratie &quot; + id + &quot; not found&quot;));</span>
+<span class="fc" id="L243">    logger.info(</span>
+        &quot;User \&quot;{}\&quot; {} plan id {}, name \&quot;{}\&quot; of gemeente {}&quot;,
+<span class="fc" id="L245">        auth.authentication().getName(),</span>
+<span class="fc bfc" id="L246" title="All 2 branches covered.">        created ? &quot;created&quot; : &quot;replaced&quot;,</span>
+        id,
+<span class="fc" id="L248">        saved.getPlanNaam(),</span>
+<span class="fc" id="L249">        saved.getGemeente());</span>
+<span class="fc bfc" id="L250" title="All 2 branches covered.">    return ResponseEntity.status(created ? CREATED : OK).body(saved);</span>
+  }
+
+  @DeleteMapping(path = &quot;/planregistratie/{id}&quot;)
+  @Operation(summary = &quot;Een planregistratie verwijderen&quot;)
+  @ApiResponse(responseCode = &quot;200&quot;, description = &quot;De planregistratie is verwijderd&quot;)
+  @ApiResponse(responseCode = &quot;401&quot;, ref = UNAUTHORIZED)
+  @ApiResponse(
+      responseCode = &quot;403&quot;,
+      description = &quot;Geen toegang: de gebruiker heeft geen autorisatie voor Planmonitor Wonen of voor de gemeente&quot;
+          + &quot; van de planregistratie, of de gebruiker is een provinciegebruiker (alleen lezen)&quot;,
+      content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetailSchema.class)))
+  @ApiResponse(
+      responseCode = &quot;404&quot;,
+      description = &quot;Er is geen planregistratie met dit id. Een client kan dit behandelen als al verwijderd&quot;,
+      content = @Content(mediaType = PROBLEM_JSON, schema = @Schema(implementation = ProblemDetailSchema.class)))
+  public ResponseEntity&lt;Void&gt; delete(
+      @Parameter(description = &quot;UUID van de planregistratie&quot;) @PathVariable(&quot;id&quot;) UUID id) {
+<span class="fc" id="L268">    PlanmonitorAuthenticationService.PlanmonitorAuthentication auth =</span>
+<span class="fc" id="L269">        authenticationService.requirePlanmonitorUser();</span>
+
+<span class="pc bpc" id="L271" title="1 of 2 branches missed.">    if (auth.isProvincie()) {</span>
+<span class="nc" id="L272">      logger.warn(</span>
+          &quot;Provincie user \&quot;{}\&quot; tried to delete plan id {}, denied&quot;,
+<span class="nc" id="L274">          auth.authentication().getName(),</span>
+          id);
+<span class="nc" id="L276">      throw new ResponseStatusException(HttpStatus.FORBIDDEN);</span>
+    }
+
+<span class="fc" id="L279">    String gemeente = pmwDb.getPlanregistratieGemeente(id.toString());</span>
+
+<span class="fc bfc" id="L281" title="All 2 branches covered.">    if (gemeente == null) {</span>
+      // Not a warning, a client may delete a plan it already deleted
+<span class="fc" id="L283">      logger.info(</span>
+          &quot;User \&quot;{}\&quot; tried to delete unknown plan id {}&quot;,
+<span class="fc" id="L285">          auth.authentication().getName(),</span>
+          id);
+<span class="fc" id="L287">      throw new ResponseStatusException(HttpStatus.NOT_FOUND);</span>
+    }
+
+<span class="pc bpc" id="L290" title="1 of 2 branches missed.">    if (!auth.gemeentes().contains(gemeente)) {</span>
+<span class="nc" id="L291">      logger.warn(</span>
+          &quot;Gemeente user \&quot;{}\&quot; with authorization for gemeentes {} tried to delete plan id {} of gemeente {}, denied&quot;,
+<span class="nc" id="L293">          auth.authentication().getName(),</span>
+<span class="nc" id="L294">          auth.gemeentes(),</span>
+          id,
+          gemeente);
+<span class="nc" id="L297">      throw new ResponseStatusException(HttpStatus.FORBIDDEN);</span>
+    }
+
+<span class="fc" id="L300">    pmwDb.deletePlanregistratie(id.toString())</span>
+<span class="fc" id="L301">        .ifPresent(planNaam -&gt; logger.info(</span>
+            &quot;User \&quot;{}\&quot; deleted plan id {}, name \&quot;{}\&quot; of gemeente {}&quot;,
+<span class="fc" id="L303">            auth.authentication().getName(),</span>
+            id,
+            planNaam,
+            gemeente));
+<span class="fc" id="L307">    return ResponseEntity.status(OK).build();</span>
+  }
+
+  private static void logRejected(
+      PlanmonitorAuthenticationService.PlanmonitorAuthentication auth,
+      Planregistratie planregistratie,
+      List&lt;ValidationError&gt; errors) {
+<span class="fc" id="L314">    logger.info(</span>
+        &quot;User \&quot;{}\&quot; tried to save invalid plan id {}, name \&quot;{}\&quot;, rejected with {} error(s): {}&quot;,
+<span class="fc" id="L316">        auth.authentication().getName(),</span>
+<span class="fc" id="L317">        planregistratie.getId(),</span>
+<span class="fc" id="L318">        planregistratie.getPlanNaam(),</span>
+<span class="fc" id="L319">        errors.size(),</span>
+        errors);
+<span class="fc" id="L321">  }</span>
+
+  private static boolean isSameUuid(UUID id, String other) {
+    try {
+<span class="fc" id="L325">      return id.equals(UUID.fromString(other));</span>
+<span class="nc" id="L326">    } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L327">      return false;</span>
+    }
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

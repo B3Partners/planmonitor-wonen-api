@@ -1,0 +1,361 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang=""><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlanmonitorWonenDatabaseService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Aggregate Test Coverage</a> &gt; <a href="index.source.html" class="el_package">nl.b3p.planmonitorwonen.api</a> &gt; <span class="el_source">PlanmonitorWonenDatabaseService.java</span></div><h1>PlanmonitorWonenDatabaseService.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2024 Provincie Zeeland
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+package nl.b3p.planmonitorwonen.api;
+
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.mapping;
+import static java.util.stream.Collectors.toList;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import nl.b3p.planmonitorwonen.api.AantallenRows.DetailplanningRow;
+import nl.b3p.planmonitorwonen.api.AantallenRows.NewPlancategorie;
+import nl.b3p.planmonitorwonen.api.AantallenRows.PlancategorieRow;
+import nl.b3p.planmonitorwonen.api.model.Planregistratie;
+import nl.b3p.planmonitorwonen.api.validation.EnumValues;
+import nl.b3p.planmonitorwonen.api.validation.PlanNaamInUseException;
+import org.jspecify.annotations.NonNull;
+import org.locationtech.jts.geom.Geometry;
+import org.locationtech.jts.io.ParseException;
+import org.locationtech.jts.io.WKBReader;
+import org.locationtech.jts.io.WKBWriter;
+import org.locationtech.jts.io.WKTReader;
+import org.locationtech.jts.io.WKTWriter;
+import org.postgresql.jdbc.PgArray;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.core.convert.support.DefaultConversionService;
+import org.springframework.core.convert.support.GenericConversionService;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.SimplePropertyRowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Profile(&quot;!test&quot;)
+public class PlanmonitorWonenDatabaseService {
+  private final JdbcClient jdbcClient;
+  private final RowMapper&lt;Planregistratie&gt; planregistratieRowMapper;
+
+<span class="fc" id="L55">  public PlanmonitorWonenDatabaseService(JdbcClient jdbcClient) {</span>
+<span class="fc" id="L56">    this.jdbcClient = jdbcClient;</span>
+
+<span class="fc" id="L58">    final GenericConversionService conversionService = new GenericConversionService();</span>
+<span class="fc" id="L59">    DefaultConversionService.addDefaultConverters(conversionService);</span>
+<span class="fc" id="L60">    conversionService.addConverter(new Converter&lt;PgArray, String[]&gt;() {</span>
+      @Override
+      public String[] convert(PgArray source) {
+        try {
+<span class="fc" id="L64">          return (String[]) source.getArray();</span>
+<span class="nc" id="L65">        } catch (SQLException e) {</span>
+<span class="nc" id="L66">          throw new RuntimeException(e);</span>
+        }
+      }
+    });
+
+<span class="fc" id="L71">    planregistratieRowMapper = new SimplePropertyRowMapper&lt;&gt;(Planregistratie.class, conversionService) {</span>
+      @Override
+      @NonNull public Planregistratie mapRow(@NonNull ResultSet rs, int rowNumber) throws SQLException {
+<span class="fc" id="L74">        Planregistratie planregistratie = super.mapRow(rs, rowNumber);</span>
+<span class="fc" id="L75">        planregistratie.setGeometrie(wkbToWkt(planregistratie.getGeometrie()));</span>
+<span class="fc" id="L76">        return planregistratie;</span>
+      }
+    };
+<span class="fc" id="L79">  }</span>
+
+  private String wkbToWkt(String wkb) {
+<span class="pc bpc" id="L82" title="1 of 2 branches missed.">    if (wkb == null) {</span>
+<span class="nc" id="L83">      return null;</span>
+    }
+    try {
+<span class="fc" id="L86">      Geometry geometry = new WKBReader().read(WKBReader.hexToBytes(wkb));</span>
+<span class="fc" id="L87">      return new WKTWriter().write(geometry);</span>
+<span class="nc" id="L88">    } catch (ParseException e) {</span>
+<span class="nc" id="L89">      throw new RuntimeException(e);</span>
+    }
+  }
+
+  private byte[] wktToWkb(String wkt) throws ParseException {
+<span class="fc" id="L94">    Geometry geometry = new WKTReader().read(wkt);</span>
+<span class="fc" id="L95">    return new WKBWriter().write(geometry);</span>
+  }
+
+  /**
+   * Returns all planregistraties, with the aantallen if requested. Uses a repeatable read transaction so the
+   * aantallen are consistent with the planregistraties.
+   */
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public List&lt;Planregistratie&gt; getPlanregistratiesForProvincie(boolean withAantallen) {
+<span class="fc" id="L104">    return getPlanregistraties(&quot;true&quot;, Map.of(), withAantallen);</span>
+  }
+
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public List&lt;Planregistratie&gt; getPlanregistratiesForGemeentes(Collection&lt;String&gt; gemeentes, boolean withAantallen) {
+<span class="fc" id="L109">    return getPlanregistraties(&quot;gemeente in (:gemeentes)&quot;, Map.of(&quot;gemeentes&quot;, gemeentes), withAantallen);</span>
+  }
+
+  /** Returns a planregistratie with its aantallen. */
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public Optional&lt;Planregistratie&gt; getPlanregistratie(String id) {
+<span class="fc" id="L115">    return getPlanregistraties(&quot;id = :id&quot;, Map.of(&quot;id&quot;, UUID.fromString(id)), true).stream()</span>
+<span class="fc" id="L116">        .findFirst();</span>
+  }
+
+  /**
+   * @param planregistratieFilter SQL condition for the planregistratie table, only use with constant strings and use
+   *     parameters for values
+   */
+  private List&lt;Planregistratie&gt; getPlanregistraties(
+      String planregistratieFilter, Map&lt;String, ?&gt; params, boolean withAantallen) {
+<span class="fc" id="L125">    List&lt;Planregistratie&gt; planregistraties = jdbcClient</span>
+<span class="fc" id="L126">        .sql(&quot;select * from planregistratie where %s order by plan_naam&quot;.formatted(planregistratieFilter))</span>
+<span class="fc" id="L127">        .params(params)</span>
+<span class="fc" id="L128">        .query(planregistratieRowMapper)</span>
+<span class="fc" id="L129">        .list();</span>
+<span class="fc bfc" id="L130" title="All 4 branches covered.">    if (!withAantallen || planregistraties.isEmpty()) {</span>
+<span class="fc" id="L131">      return planregistraties;</span>
+    }
+
+<span class="fc" id="L134">    String planregistratieIds = &quot;select id from planregistratie where &quot; + planregistratieFilter;</span>
+<span class="fc" id="L135">    Map&lt;UUID, List&lt;DetailplanningRow&gt;&gt; detailplanningen =</span>
+<span class="fc" id="L136">        jdbcClient.sql(&quot;&quot;&quot;</span>
+select d.plancategorie_id, d.jaartal, d.aantal_gepland
+from detailplanning d
+join plancategorie c on c.id = d.plancategorie_id
+<span class="fc" id="L140">where c.planregistratie_id in (%s)&quot;&quot;&quot;.formatted(planregistratieIds)).params(params).query(DetailplanningRow.class).stream()</span>
+<span class="fc" id="L141">            .collect(groupingBy(DetailplanningRow::plancategorieId));</span>
+
+    // Ordered by the categorie values in enum order
+<span class="fc" id="L144">    Map&lt;UUID, List&lt;PlancategorieRow&gt;&gt; plancategorieen =</span>
+<span class="fc" id="L145">        jdbcClient.sql(&quot;&quot;&quot;</span>
+select * from plancategorie
+where planregistratie_id in (%s)
+<span class="fc" id="L148">order by nieuwbouw, woning_type, wonen_en_zorg, flexwoningen, betaalbaarheid, sloop&quot;&quot;&quot;.formatted(planregistratieIds)).params(params).query(PlancategorieRow.class).stream()</span>
+<span class="fc" id="L149">            .collect(groupingBy(PlancategorieRow::planregistratieId));</span>
+
+<span class="fc" id="L151">    planregistraties.forEach(p -&gt; p.setAantallen(AantallenRows.toAantallen(</span>
+<span class="fc" id="L152">        plancategorieen.getOrDefault(UUID.fromString(p.getId()), List.of()), detailplanningen)));</span>
+<span class="fc" id="L153">    return planregistraties;</span>
+  }
+
+  /**
+   * Deletes a planregistratie including the aantallen.
+   *
+   * @return the plan name of the deleted planregistratie, for logging, or empty when it did not exist
+   */
+  @Transactional
+  public Optional&lt;String&gt; deletePlanregistratie(String id) {
+<span class="fc" id="L163">    return jdbcClient</span>
+<span class="fc" id="L164">        .sql(&quot;delete from planregistratie where id = ? returning plan_naam&quot;)</span>
+<span class="fc" id="L165">        .param(UUID.fromString(id))</span>
+<span class="fc" id="L166">        .query(String.class)</span>
+<span class="fc" id="L167">        .optional();</span>
+  }
+
+<span class="fc" id="L170">  private record Created(String creator, OffsetDateTime createdAt) {}</span>
+
+  /**
+   * Inserts a planregistratie or replaces an existing one, including the aantallen. The creator, createdAt, editor
+   * and editedAt fields of the planregistratie are set from the username and the current time, the values from the
+   * client are ignored. For an existing planregistratie the creator and createdAt are kept.
+   *
+   * @throws PlanNaamInUseException when another planregistratie has the same plan name
+   */
+  @Transactional
+  public void insertPlanregistratie(Planregistratie planregistratie, String username) throws ParseException {
+<span class="fc" id="L181">    final UUID id = UUID.fromString(planregistratie.getId());</span>
+<span class="fc" id="L182">    final OffsetDateTime now = OffsetDateTime.now(ZoneId.of(&quot;Europe/Amsterdam&quot;));</span>
+
+<span class="fc" id="L184">    boolean planNaamInUse = this.jdbcClient</span>
+<span class="fc" id="L185">        .sql(&quot;select exists(select 1 from planregistratie where plan_naam = ? and id &lt;&gt; ?)&quot;)</span>
+<span class="fc" id="L186">        .param(planregistratie.getPlanNaam())</span>
+<span class="fc" id="L187">        .param(id)</span>
+<span class="fc" id="L188">        .query(Boolean.class)</span>
+<span class="fc" id="L189">        .single();</span>
+<span class="fc bfc" id="L190" title="All 2 branches covered.">    if (planNaamInUse) {</span>
+<span class="fc" id="L191">      throw new PlanNaamInUseException(planregistratie.getPlanNaam());</span>
+    }
+
+<span class="fc" id="L194">    Optional&lt;Created&gt; existing = this.jdbcClient</span>
+<span class="fc" id="L195">        .sql(&quot;select creator, created_at from planregistratie where id = ?&quot;)</span>
+<span class="fc" id="L196">        .param(id)</span>
+<span class="fc" id="L197">        .query(Created.class)</span>
+<span class="fc" id="L198">        .optional();</span>
+<span class="fc" id="L199">    planregistratie</span>
+<span class="fc" id="L200">        .setCreator(existing.map(Created::creator).orElse(username))</span>
+<span class="fc" id="L201">        .setCreatedAt(existing.map(Created::createdAt).orElse(now))</span>
+<span class="fc bfc" id="L202" title="All 2 branches covered.">        .setEditor(existing.isPresent() ? username : null)</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        .setEditedAt(existing.isPresent() ? now : null);</span>
+<span class="fc" id="L204">    this.deletePlanregistratie(planregistratie.getId());</span>
+    try {
+<span class="fc" id="L206">      insertPlanregistratieRow(planregistratie);</span>
+<span class="nc" id="L207">    } catch (DuplicateKeyException e) {</span>
+      // Another planregistratie with the same name was inserted concurrently after the check above
+<span class="nc bnc" id="L209" title="All 4 branches missed.">      if (e.getMessage() != null &amp;&amp; e.getMessage().contains(&quot;planregistratie_plan_naam_key&quot;)) {</span>
+<span class="nc" id="L210">        throw new PlanNaamInUseException(planregistratie.getPlanNaam());</span>
+      }
+<span class="nc" id="L212">      throw e;</span>
+<span class="fc" id="L213">    }</span>
+
+<span class="fc bfc" id="L215" title="All 2 branches covered.">    for (NewPlancategorie p : AantallenRows.toPlancategorieen(planregistratie.getAantallen())) {</span>
+<span class="fc" id="L216">      UUID plancategorieId = UUID.randomUUID();</span>
+<span class="fc" id="L217">      this.jdbcClient</span>
+<span class="fc" id="L218">          .sql(&quot;&quot;&quot;</span>
+insert into plancategorie(id, planregistratie_id, %s, totaal_gepland, totaal_gerealiseerd)
+<span class="fc" id="L220">values (:id, :planregistratieId, :value, :gepland, :gerealiseerd)&quot;&quot;&quot;.formatted(p.column()))</span>
+<span class="fc" id="L221">          .param(&quot;id&quot;, plancategorieId)</span>
+<span class="fc" id="L222">          .param(&quot;planregistratieId&quot;, id)</span>
+<span class="fc" id="L223">          .param(&quot;value&quot;, p.value(), Types.OTHER)</span>
+<span class="fc" id="L224">          .param(&quot;gepland&quot;, p.aantal().gepland())</span>
+<span class="fc" id="L225">          .param(&quot;gerealiseerd&quot;, p.aantal().gerealiseerd())</span>
+<span class="fc" id="L226">          .update();</span>
+<span class="pc bpc" id="L227" title="1 of 2 branches missed.">      if (p.aantal().perJaar() != null) {</span>
+<span class="fc bfc" id="L228" title="All 2 branches covered.">        for (Map.Entry&lt;Integer, Integer&gt; jaar : p.aantal().perJaar().entrySet()) {</span>
+<span class="fc" id="L229">          this.jdbcClient</span>
+<span class="fc" id="L230">              .sql(</span>
+                  &quot;insert into detailplanning(plancategorie_id, jaartal, aantal_gepland) values (?, ?, ?)&quot;)
+<span class="fc" id="L232">              .param(plancategorieId)</span>
+<span class="fc" id="L233">              .param(jaar.getKey())</span>
+<span class="fc" id="L234">              .param(jaar.getValue())</span>
+<span class="fc" id="L235">              .update();</span>
+<span class="fc" id="L236">        }</span>
+      }
+<span class="fc" id="L238">    }</span>
+<span class="fc" id="L239">  }</span>
+
+  private void insertPlanregistratieRow(Planregistratie planregistratie) throws ParseException {
+<span class="fc" id="L242">    this.jdbcClient</span>
+<span class="fc" id="L243">        .sql(&quot;&quot;&quot;</span>
+insert into planregistratie(
+id,
+geometrie,
+creator,
+created_at,
+editor,
+edited_at,
+plan_naam,
+provincie,
+gemeente,
+regio,
+plaatsnaam,
+vertrouwelijkheid,
+opdrachtgever_type,
+opdrachtgever_naam,
+opmerkingen,
+plantype,
+bestemmingsplan,
+status_project,
+status_planologisch,
+knelpunten_meerkeuze,
+beoogd_woonmilieu_abf13,
+aantal_studentenwoningen,
+sleutelproject
+)
+values (
+:id,
+:geometrie,
+:creator,
+:createdAt,
+:editor,
+:editedAt,
+:planNaam,
+:provincie,
+:gemeente,
+:regio,
+:plaatsnaam,
+:vertrouwelijkheid,
+:opdrachtgeverType,
+:opdrachtgeverNaam,
+:opmerkingen,
+:plantype,
+:bestemmingsplan,
+:statusProject,
+:statusPlanologisch,
+cast(:knelpuntenMeerkeuze as pmw_knelpunten_meerkeuze[]),
+:beoogdWoonmilieuAbf13,
+:aantalStudentenwoningen,
+:sleutelproject
+)&quot;&quot;&quot;)
+<span class="fc" id="L294">        .param(&quot;id&quot;, UUID.fromString(planregistratie.getId()))</span>
+<span class="fc" id="L295">        .param(&quot;geometrie&quot;, wktToWkb(planregistratie.getGeometrie()))</span>
+<span class="fc" id="L296">        .param(&quot;creator&quot;, planregistratie.getCreator())</span>
+<span class="fc" id="L297">        .param(&quot;createdAt&quot;, planregistratie.getCreatedAt())</span>
+<span class="fc" id="L298">        .param(&quot;editor&quot;, planregistratie.getEditor())</span>
+<span class="fc" id="L299">        .param(&quot;editedAt&quot;, planregistratie.getEditedAt())</span>
+<span class="fc" id="L300">        .param(&quot;planNaam&quot;, planregistratie.getPlanNaam())</span>
+<span class="fc" id="L301">        .param(&quot;provincie&quot;, planregistratie.getProvincie())</span>
+<span class="fc" id="L302">        .param(&quot;gemeente&quot;, planregistratie.getGemeente())</span>
+<span class="fc" id="L303">        .param(&quot;regio&quot;, planregistratie.getRegio())</span>
+<span class="fc" id="L304">        .param(&quot;plaatsnaam&quot;, planregistratie.getPlaatsnaam())</span>
+<span class="fc" id="L305">        .param(&quot;vertrouwelijkheid&quot;, planregistratie.getVertrouwelijkheid(), Types.OTHER)</span>
+<span class="fc" id="L306">        .param(&quot;opdrachtgeverType&quot;, planregistratie.getOpdrachtgeverType(), Types.OTHER)</span>
+<span class="fc" id="L307">        .param(&quot;opdrachtgeverNaam&quot;, planregistratie.getOpdrachtgeverNaam())</span>
+<span class="fc" id="L308">        .param(&quot;opmerkingen&quot;, planregistratie.getOpmerkingen())</span>
+<span class="fc" id="L309">        .param(&quot;plantype&quot;, planregistratie.getPlantype(), Types.OTHER)</span>
+<span class="fc" id="L310">        .param(&quot;bestemmingsplan&quot;, planregistratie.getBestemmingsplan())</span>
+<span class="fc" id="L311">        .param(&quot;statusProject&quot;, planregistratie.getStatusProject(), Types.OTHER)</span>
+<span class="fc" id="L312">        .param(&quot;statusPlanologisch&quot;, planregistratie.getStatusPlanologisch(), Types.OTHER)</span>
+<span class="fc" id="L313">        .param(&quot;knelpuntenMeerkeuze&quot;, planregistratie.getKnelpuntenMeerkeuze(), Types.ARRAY)</span>
+<span class="fc" id="L314">        .param(&quot;beoogdWoonmilieuAbf13&quot;, planregistratie.getBeoogdWoonmilieuAbf13(), Types.OTHER)</span>
+<span class="fc" id="L315">        .param(&quot;aantalStudentenwoningen&quot;, planregistratie.getAantalStudentenwoningen())</span>
+<span class="fc" id="L316">        .param(&quot;sleutelproject&quot;, planregistratie.getSleutelproject())</span>
+<span class="fc" id="L317">        .update();</span>
+<span class="fc" id="L318">  }</span>
+
+  /** Returns the values of the enum types of the planmonitor wonen schema. */
+  public EnumValues getEnumValues() {
+<span class="fc" id="L322">    record EnumValue(String type, String value) {}</span>
+<span class="fc" id="L323">    return new EnumValues(this.jdbcClient.sql(&quot;&quot;&quot;</span>
+select t.typname as type, e.enumlabel as value
+from pg_type t
+join pg_enum e on e.enumtypid = t.oid
+where t.typname like 'pmw\\_%' and pg_type_is_visible(t.oid)
+<span class="fc" id="L328">order by t.typname, e.enumsortorder&quot;&quot;&quot;).query(EnumValue.class).stream()</span>
+<span class="fc" id="L329">        .collect(groupingBy(EnumValue::type, mapping(EnumValue::value, toList()))));</span>
+  }
+
+  public Optional&lt;String&gt; getProvincieForGemeente(String gemeente) {
+<span class="fc" id="L333">    return this.jdbcClient</span>
+<span class="fc" id="L334">        .sql(&quot;select provincie from gemeente where naam = ?&quot;)</span>
+<span class="fc" id="L335">        .param(gemeente)</span>
+<span class="fc" id="L336">        .query(String.class)</span>
+<span class="fc" id="L337">        .optional();</span>
+  }
+
+  /** Returns whether the geometry intersects the geometry of the gemeente, or empty for an unknown gemeente. */
+  public Optional&lt;Boolean&gt; geometryIntersectsGemeente(String gemeente, String wkt) throws ParseException {
+<span class="fc" id="L342">    return this.jdbcClient</span>
+<span class="fc" id="L343">        .sql(&quot;select ST_Intersects(geometry, ST_GeomFromWKB(?, 28992)) from gemeente where naam = ?&quot;)</span>
+<span class="fc" id="L344">        .param(wktToWkb(wkt))</span>
+<span class="fc" id="L345">        .param(gemeente)</span>
+<span class="fc" id="L346">        .query(Boolean.class)</span>
+<span class="fc" id="L347">        .optional();</span>
+  }
+
+  public String getPlanregistratieGemeente(String id) {
+<span class="nc" id="L351">    return (String) this.jdbcClient</span>
+<span class="nc" id="L352">        .sql(&quot;select gemeente from planregistratie where id = ?&quot;)</span>
+<span class="nc" id="L353">        .param(UUID.fromString(id))</span>
+<span class="nc" id="L354">        .query()</span>
+<span class="nc" id="L355">        .singleColumn()</span>
+<span class="nc" id="L356">        .stream()</span>
+<span class="nc" id="L357">        .findFirst()</span>
+<span class="nc" id="L358">        .orElse(null);</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>
